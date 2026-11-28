@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirConnex</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 16px; }
+  label { display: block; margin-top: .75rem; }
+  input, select { width: 100%; padding: .4rem; box-sizing: border-box; }
+  input[type=checkbox] { width: auto; }
+  button { margin-top: 1rem; padding: .6rem 1.2rem; }
+  pre { white-space: pre-wrap; background: #f2f2f2; color: #111; padding: 1rem; }
+</style>
+</head>
+<body>
+<h1>AirConnex</h1>
+<p>Connection risk checker. All timings are simulated: not for real travel decisions.</p>
+<form id="form">
+  <label>Airport <select name="airport"></select></label>
+  <label>Arrival terminal <select name="arrival_terminal"></select></label>
+  <label>Departure terminal <select name="departure_terminal"></select></label>
+  <label>Connection window (minutes) <input name="connection_time_min" type="number" min="0" max="1440" value="120" required></label>
+  <label>Arrival delay (minutes) <input name="arrival_delay_min" type="number" min="0" max="1440" value="0" required></label>
+  <label>Departure hour (0-23) <input name="departure_hour" type="number" min="0" max="23" value="14" required></label>
+  <label>Day <select name="day_of_week">
+    <option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option>
+    <option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option>
+    <option value="6">Sunday</option></select></label>
+  <label><input name="is_international" type="checkbox" checked> International connection</label>
+  <button>Check</button>
+</form>
+<pre id="result" aria-live="polite"></pre>
+<script>
+const form = document.getElementById("form");
+const out = document.getElementById("result");
+const fill = (select, values) => select.replaceChildren(...values.map(v => new Option(v, v)));
+
+let airports = {};
+function showTerminals() {
+  const terminals = airports[form.airport.value];
+  fill(form.arrival_terminal, terminals);
+  fill(form.departure_terminal, terminals);
+}
+fetch("/airports").then(r => r.json()).then(data => {
+  airports = data;
+  fill(form.airport, Object.keys(data));
+  form.airport.value = "DXB";
+  showTerminals();
+});
+form.airport.addEventListener("change", showTerminals);
+
+let unit = null;
+try { unit = localStorage.getItem("unit"); } catch (e) {}
+if (!unit) {
+  unit = String(Math.random()).slice(2);
+  try { localStorage.setItem("unit", unit); } catch (e) {}
+}
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const body = { unit_id: unit, is_international: form.is_international.checked };
+  for (const name of ["airport", "arrival_terminal", "departure_terminal"]) body[name] = form[name].value;
+  for (const name of ["connection_time_min", "arrival_delay_min", "departure_hour", "day_of_week"])
+    body[name] = Number(form[name].value);
+  const response = await fetch("/predict", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (data.error) { out.textContent = data.error; return; }
+  out.textContent =
+    `${data.possible ? data.risk : "NOT POSSIBLE"} (margin ${data.margin_min} min)\n` +
+    `Model estimate: ${data.model.risk} (${data.model.family}, ${data.model.variant})`;
+});
+</script>
+</body>
+</html>
