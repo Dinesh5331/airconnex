@@ -95,6 +95,9 @@ pip install -r requirements.txt
 | Train and evaluate XGBoost               | `python xg_boost.py`                 |
 | Run the tests (after training)           | `python -m unittest discover -p "test_*.py"` |
 
+Run `python -m mlops.train` first: the web service and the tests need the saved
+models.
+
 `predict.py` asks for the airport, terminals, arrival and departure times,
 delay and whether the connection is international. Its verdict comes from the
 rule above; a Random Forest estimate is shown alongside for comparison.
@@ -296,11 +299,8 @@ airconnex/
 └── requirements-deploy.txt          Adds the production web server
 ```
 
-The following files belong to an earlier pipeline and are **not used**:
-`fetch_terminal_flights.py`, `preprocessing1.ipynb`, `eda.ipynb`,
-`aviation_combined_dataset.csv`, `cleaned_dataset_before_encoding.csv` and
-`preprocessing1.csv`. Their labels were assigned before the connection times
-were generated, and their rows describe single flights, not connections.
+Training also creates `models/` and `reports/`, and the service writes `logs/`.
+None of these are committed.
 
 ## Limitations
 
