@@ -1,3 +1,10 @@
+"""
+Train a Random Forest to approximate the labelling rule in connection_rules.py.
+
+The data is simulated, so the score measures how closely the model copies the
+rule. It says nothing about accuracy on real flights.
+"""
+
 import os
 
 import matplotlib.pyplot as plt
@@ -6,64 +13,42 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report
 from sklearn.model_selection import train_test_split
 
+from connection_rules import BASE_DIR, DATASET_PATH, FEATURES
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_DATA_PATH = os.path.join(BASE_DIR, "preprocessing1.csv")
+
 DEFAULT_PLOT_PATH = os.path.join(BASE_DIR, "rf_feature_importance.png")
 
 
-def train_random_forest(data_path=DEFAULT_DATA_PATH, test_size=0.2, random_state=42):
+def train_random_forest(data_path=DATASET_PATH, test_size=0.2, random_state=42):
     df = pd.read_csv(data_path)
 
-    X = df.drop("risk_label", axis=1)
+    # time_margin_min is deliberately not a feature: the label is read off it.
+    X = df[FEATURES]
     y = df["risk_label"]
 
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state
+        X, y, test_size=test_size, random_state=random_state, stratify=y
     )
 
     model = RandomForestClassifier(random_state=random_state)
     model.fit(X_train, y_train)
 
     y_pred = model.predict(X_test)
-    accuracy = accuracy_score(y_test, y_pred)
-    importances = pd.Series(
-        model.feature_importances_,
-        index=X.columns,
-    ).sort_values(ascending=False)
-
     return {
-        "dataframe": df,
-        "features": X.columns.tolist(),
         "model": model,
-        "X_train": X_train,
-        "X_test": X_test,
-        "y_train": y_train,
-        "y_test": y_test,
-        "y_pred": y_pred,
-        "accuracy": accuracy,
+        "accuracy": accuracy_score(y_test, y_pred),
         "classification_report": classification_report(y_test, y_pred),
-        "feature_importances": importances,
+        "feature_importances": pd.Series(
+            model.feature_importances_, index=FEATURES
+        ).sort_values(ascending=False),
     }
 
 
 def plot_feature_importances(importances, output_path=DEFAULT_PLOT_PATH):
     fig, ax = plt.subplots(figsize=(10, 7))
-    colors = ["#e74c3c" if i < 3 else "#3498db" for i in range(len(importances))]
-    ax.barh(
-        importances.index[::-1],
-        importances.values[::-1],
-        color=colors[::-1],
-        edgecolor="white",
-        height=0.7,
-    )
-    for i, (value, name) in enumerate(
-        zip(importances.values[::-1], importances.index[::-1])
-    ):
-        ax.text(value + 0.002, i, f"{value:.4f}", va="center", fontsize=9)
-    ax.set_xlabel("Mean Decrease in Impurity (Gini)", fontsize=11)
-    ax.set_title("Feature Importances - Random Forest", fontsize=13, fontweight="bold")
-    ax.set_xlim(0, importances.iloc[0] * 1.18)
+    ax.barh(importances.index[::-1], importances.values[::-1], color="#3498db")
+    ax.set_xlabel("Mean Decrease in Impurity (Gini)")
+    ax.set_title("Feature Importances - Random Forest")
     plt.tight_layout()
     plt.savefig(output_path, dpi=150, bbox_inches="tight")
     print(f"\nSaved -> {output_path}")
@@ -73,14 +58,10 @@ def plot_feature_importances(importances, output_path=DEFAULT_PLOT_PATH):
 def main():
     result = train_random_forest()
 
-    print("=== Random Forest ===")
+    print("=== Random Forest (simulated data) ===")
     print("Accuracy:", result["accuracy"])
     print(result["classification_report"])
-
-    print("\n=== Feature Importances (Random Forest) ===")
-    for feature, importance in result["feature_importances"].items():
-        bar = "#" * int(importance * 100)
-        print(f"  {feature:<35} {importance:.4f}  {bar}")
+    print(result["feature_importances"].to_string())
 
     plot_feature_importances(result["feature_importances"])
 
