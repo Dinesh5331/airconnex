@@ -1,2 +1,4 @@
 myenv/
 .env
+__pycache__/
+*_feature_importance.png
