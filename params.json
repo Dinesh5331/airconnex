@@ -1,0 +1,24 @@
+{
+  "seed": 42,
+  "test_size": 0.2,
+  "cv_folds": 5,
+  "imbalance_strategies": ["none", "class_weight", "oversample"],
+  "grids": {
+    "logistic_regression": {"C": [0.1, 1.0, 10.0, 100.0]},
+    "random_forest": {
+      "n_estimators": [300],
+      "max_depth": [8, 14],
+      "min_samples_leaf": [1, 3, 8]
+    },
+    "xgboost": {
+      "n_estimators": [300, 600],
+      "max_depth": [2, 3, 5],
+      "learning_rate": [0.1],
+      "subsample": [0.8],
+      "reg_lambda": [1.0, 5.0],
+      "reg_alpha": [0.0, 0.5]
+    }
+  },
+  "gate": {"min_macro_f1": 0.85, "min_tight_recall": 0.7},
+  "ab_test": {"experiment": "champion-vs-challenger-1", "challenger_share": 0.5}
+}

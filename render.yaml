@@ -1,0 +1,14 @@
+# Render Blueprint: native Python runtime, no Docker.
+# The build trains the models and fails if they do not pass the release gate.
+services:
+  - type: web
+    name: airconnex
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-deploy.txt && python -m mlops.train
+    startCommand: gunicorn serve:app --bind 0.0.0.0:$PORT --workers 1 --threads 4
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass  # deploy only after GitHub Actions succeeds
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
